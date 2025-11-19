@@ -3,66 +3,75 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-CODIGO_ALUNO = '540707'
-SERVIDOR_IP = '3.88.99.255'
+MATRICULA_ALUNO = '540707'
+IP_SERVIDOR = "3.88.99.255" # Servidor professor
+
 
 ARQUIVOS_TOKEN = {
-    1: Path('cliente_strings/token.txt'),
-    2: Path('cliente_json/token.txt'),
-    3: Path('cliente_protobuf/token.txt')
+    'strings': Path('cliente_strings/token.txt'),
+    'json': Path('cliente_json/token.txt'),
+    'protobuf': Path('cliente_protobuf/token.txt')
+}
+
+PORTAS = {
+    'strings': 8080,
+    'json': 8081,
+    'protobuf': 8082
 }
 
 
-def mandar_mensagem(protocolo, msg, porta, servidor=SERVIDOR_IP):
-    """Manda msg pro servidor e pega a resposta."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conexao:
-        try:
-            conexao.connect((servidor, porta))
-            conexao.sendall(msg.encode('utf-8'))
-            resposta = conexao.recv(1024).decode('utf-8')
-            return resposta
-        except Exception as e:
-            print(f"Deu erro ao conectar: {e}")
-            exit()
+def gerar_sessao():
+    sessao = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    return sessao
 
 
-def montar_msg_auth(tipo_protocolo, codigo, horario):
-    """Monta a mensagem baseado no tipo de protocolo."""
+def enviar_mensagem(sessao, mensagem, servidor=IP_SERVIDOR):
+    try:
+        sessao.sendall(mensagem.encode('utf-8'))
+        resposta = sessao.recv(1024).decode('utf-8')
+        return resposta
+    except Exception as e:
+        print(f"Erro ao tentar conectar: {e}")
+        exit()
+
+
+def montar_msg_autenticacao(tipo_protocolo, matricula, horario):
     match tipo_protocolo:
-        case 1:  # String
-            return f'AUTH|aluno_id={codigo}|timestamp={horario}|FIM'
-        case 2:  # Json
+        case 'strings':
+            return f'AUTH|aluno_id={matricula}|timestamp={horario}|FIM'
+        
+        case 'json':
             dados = {
                 'tipo': 'autenticar',
-                'id_aluno': codigo,
+                'id_aluno': matricula,
                 'timestamp': horario,
             }
             return json.dumps(dados)
-        case 3:  # Protobuf
+        
+        case 'protobuf':
             return ''  # Ainda falta implementar protobuf
+        
         case _:
             raise ValueError(f'Protocolo {tipo_protocolo} invalido!')
 
 
-def pegar_token(tipo_protocolo, resposta_servidor):
-    """Pega o token que vem na resposta do servidor."""
+def isolar_token(tipo_protocolo, resposta_servidor):
     match tipo_protocolo:
-        case 1:  # String
-            pedacos = resposta_servidor.split('|')
-            parte_token = pedacos[1]
+        case 'strings':
+            partes = resposta_servidor.split('|')
+            parte_token = partes[1]
             _, valor_token = parte_token.split('=')
             return valor_token
-        case 2:  # Json
+        case 'json':
             obj = json.loads(resposta_servidor)
             return obj['token']
-        case 3:  # Protobuf
+        case 'protobuf':  # Protobuf
             return ''  # Ainda nao implementei
         case _:
             raise ValueError(f'Não existe o protocolo {tipo_protocolo}!')
 
 
 def gravar_token(tipo_protocolo, valor_token):
-    """Salva o token no arquivo certo."""
     caminho_arquivo = ARQUIVOS_TOKEN.get(tipo_protocolo)
     if not caminho_arquivo:
         raise ValueError(f'Ainda não existe arquivo definido para o protocolo {tipo_protocolo}')
@@ -73,19 +82,50 @@ def gravar_token(tipo_protocolo, valor_token):
         arq.write(valor_token)
 
 
-def fazer_login(tipo_protocolo, porta_servidor, codigo=CODIGO_ALUNO):
-    """Faz login no servidor e guarda o token."""
-    tipo_protocolo = int(tipo_protocolo)
+def validar_token(sessao, tipo_protocolo, valor_token):
+    match tipo_protocolo:
+        case 'strings':
+            mensagem_status = f'OP|token={valor_token}|operacao=status|FIM'
+            resultado = enviar_mensagem(sessao, mensagem_status, PORTAS[tipo_protocolo])
+    
+            if resultado.startswith('ERROR'):
+                return False
+            return True
+        
+        case 'json':
+            mensagem_status = {
+                'tipo': 'operacao',
+                'token': valor_token,
+                'operacao': 'status',
+                'timestamp': datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
+            }
+            mensagem_status = json.dumps(mensagem_status)
+            resultado = enviar_mensagem(sessao,mensagem_status, PORTAS[tipo_protocolo])
+            resultado = json.loads(resultado)
+
+            if resultado.get('sucesso') == False:
+                return False
+            
+            return True
+            
+        case 'protobuf':
+            print()
+
+        case _:
+            print()
+
+
+def fazer_login(sessao, tipo_protocolo, matricula=MATRICULA_ALUNO):
     horario_atual = datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
     
     try:
-        msg = montar_msg_auth(tipo_protocolo, codigo, horario_atual)
-        print(msg)
+        mensagem = montar_msg_autenticacao(tipo_protocolo, matricula, horario_atual)
+        print(mensagem)
         
-        resposta = mandar_mensagem(tipo_protocolo, msg, porta_servidor)
+        resposta = enviar_mensagem(sessao, mensagem, PORTAS[tipo_protocolo])
         print(resposta)
         
-        token = pegar_token(tipo_protocolo, resposta)
+        token = isolar_token(tipo_protocolo, resposta)
         
         gravar_token(tipo_protocolo, token)
         

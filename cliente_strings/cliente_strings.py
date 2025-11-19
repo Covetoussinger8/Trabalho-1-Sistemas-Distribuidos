@@ -1,100 +1,82 @@
 from pathlib import Path
-from assets.servidor import mandar_mensagem, fazer_login
+from assets.servidor import (
+    ARQUIVOS_TOKEN,
+    PORTAS,
+    IP_SERVIDOR,
+    enviar_mensagem,
+    validar_token
+)
+from assets.cliente_utils import (
+    ler_arquivo_token, 
+    inicializar_cliente, 
+    exibir_menu_operacoes,
+    ler_opcao_usuario,
+    validar_opcao,
+    pausar,
+    mostrar_erro_opcao_invalida,
+    mostrar_erro_entrada_invalida
+)
 
-PORTA_SERVICO = 8080
-TIPO_PROTOCOLO = 1  # strings
+TIPO_PROTOCOLO = 'strings'
+CAMINHO_TOKEN = ARQUIVOS_TOKEN[TIPO_PROTOCOLO]
 
-def obter_token():
-    """LÊ o token salvo no arquivo"""
-    try:
-        with open('cliente_strings/token.txt', 'r') as arq:
-            return arq.read().strip()
-    except FileNotFoundError:
-        return None
 
-def transmitir_msg(msg):
-    """Manda a mensagem para o servidor e retorna o que ele respondeu"""
-    retorno = mandar_mensagem(TIPO_PROTOCOLO, msg, PORTA_SERVICO)
-    print(f"O servidor retornou: {retorno}")
-    return retorno
-
-def checar_token(token):
-    """Checa se o token ainda é valido no servidor"""
-    requisicao = f'OP|token={token}|operacao=status|FIM'
-    resultado = transmitir_msg(requisicao)
-    
-    if resultado.startswith('ERROR'):
-        return False
-    return True
-
-def start_strings():
-    """Executa o programa de cliente de strings"""
-    token = obter_token()
-    
-    if token is None or not checar_token(token):
-        print("Fazendo autenticacao no servidor...")
-        fazer_login(TIPO_PROTOCOLO, PORTA_SERVICO)
-        token = obter_token()
+def start_strings(sessao):
+    sessao.connect((IP_SERVIDOR, PORTAS[TIPO_PROTOCOLO]))
+    token = inicializar_cliente(sessao, TIPO_PROTOCOLO, PORTAS[TIPO_PROTOCOLO], CAMINHO_TOKEN, validar_token)
     
     print("\n")
     print("Cliente conectado - Protocolo String")
     print("\n")
     
     while True:
-        print('\nOperações disponíveis:')
-        print('1 - Verificar status do servidor')
-        print('2 - Pegar timestamp do servidor')
-        print('3 - Ver historico de uso')
-        print('4 - Testar echo')
-        print('5 - Fazer soma')
-        print('9 - Fazer logout')
-        print('\n')
+        exibir_menu_operacoes()
         
-        try:
-            escolha = int(input('Digite uma opção: '))
-        except ValueError:
-            print('\nErro: digite um numero válido')
-            input('Aperte ENTER pra continuar...')
-            continue
-        
-        if escolha not in (1, 2, 3, 4, 5, 9):
-            print('\nOpcao invalida, escolha algo do menu')
-            input('Aperte ENTER pra continuar...')
-            continue
+        escolha = ler_opcao_usuario()
         
         match escolha:
-            case 1:  # Verificar status do servidor'
+            case 1:  # Verificar status do servidor
                 requisicao = f'OP|token={token}|operacao=status|FIM'
-                transmitir_msg(requisicao)
+                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                print(f"O servidor retornou: {resultado}")
                 
             case 2:  # Pegar timestamp do servidor
                 requisicao = f'OP|token={token}|operacao=timestamp|FIM'
-                transmitir_msg(requisicao)
+                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                print(f"O servidor retornou: {resultado}")
                 
             case 3:  # Ver historico de uso
                 requisicao = f'OP|token={token}|operacao=historico|FIM'
-                transmitir_msg(requisicao)
+                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                print(f"O servidor retornou: {resultado}")
                 
-            case 4:  # Testar rcho
-                texto_usuario = input('Escreve a mensagem pro echo: ')
-                requisicao = f'OP|token={token}|operacao=echo|texto={texto_usuario}|FIM'
-                transmitir_msg(requisicao)
+            case 4:  # Testar echo
+                texto_usuario = input('Escreva uma mensagem: ')
+                requisicao = f'OP|token={token}|operacao=echo|mensagem={texto_usuario}|FIM'
+                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                print(f"O servidor retornou: {resultado}")
                 
             case 5:  # Soma
                 try:
-                    primeiro = int(input('Primeiro numero: '))
-                    segundo = int(input('Segundo numero: '))
-                    requisicao = f'OP|token={token}|operacao=soma|n1={primeiro}|n2={segundo}|FIM'
-                    transmitir_msg(requisicao)
+                    entrada = input('Digite os números separados por vírgula (ex: 10,20,30): ')
+                    
+                    numeros_validos = [int(x.strip()) for x in entrada.split(',')]
+                    
+                    numeros_str = ",".join(map(str, numeros_validos))
+                    
+                    requisicao = f'OP|token={token}|operacao=soma|numeros={numeros_str}|FIM'
+                    resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                    print(f"O servidor retornou: {resultado}")
                 except ValueError:
-                    print('Erro: tem que ser numero inteiro')
+                    print('Erro: Digite somente números inteiros separados por vírgula.')
             
             case 9:  # Logout
-                requisicao = f'OP|token={token}|operacao=logout|FIM'
-                transmitir_msg(requisicao)
+                requisicao = f'LOGOUT|token={token}|FIM'
+                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
+                print(f"O servidor retornou: {resultado}")
                 print('\nLogout feito com sucesso')
-                input('Aperte ENTER pra continuar...')
+                pausar()
                 break
         
         if escolha != 9:
-            input('\nAperte ENTER pra continuar...')
+            pausar()

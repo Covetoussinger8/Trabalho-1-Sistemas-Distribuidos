@@ -10,20 +10,13 @@ Trabalho 1
 import time
 import datetime
 from cliente_strings.cliente_strings import start_strings
+from cliente_json.cliente_json import start_json
+from assets.servidor import gerar_sessao
 
-IP_SERVIDOR = "3.88.99.255"
-MATRICULA = "540707"
-
-def printar_ops():
-    print('Escolha uma operação:')
-    print('1 - Status do servidor')
-    print('2 - Timestamp do servidor')
-    print('3 - Histórico de uso')
-    print('4 - Echo')
-    print('5 - Soma')
-    print('9 - Logout')
 
 def main():
+    conexao = gerar_sessao()
+
     print("Trabalho 1 - Sistemas Distribuídos")
     print("Escolha o protocolo de comunicação:")
     print("1 - Strings")
@@ -37,11 +30,13 @@ def main():
 
     match resposta:
         case '1':
-            start_strings()
+            start_strings(conexao)
             return
         case '2':
+            start_json(conexao)
             return
         case '3':
+            print("Protocolo Protobuf ainda não implementado")
             return
         case '0':
             return
