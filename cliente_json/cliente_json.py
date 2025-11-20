@@ -1,137 +1,114 @@
-from pathlib import Path
 from assets.servidor import (
     ARQUIVOS_TOKEN,
     PORTAS,
+    IP_SERVIDOR,
     enviar_mensagem,
     validar_token
 )
 from assets.cliente_utils import (
-    ler_arquivo_token,
-    inicializar_cliente
+    inicializar_cliente, 
+    exibir_menu_operacoes,
+    ler_opcao_usuario,
+    pausar
 )
+from datetime import datetime
 import json
-import datetime
+
 
 TIPO_PROTOCOLO = 'json'
 CAMINHO_TOKEN = ARQUIVOS_TOKEN[TIPO_PROTOCOLO]
 
 
-def mostrar_menu_json():
-    """Exibe o menu com estilo diferente"""
-    print('\nO que voce quer fazer:')
-    print('1 - Checar status do servidor')
-    print('2 - Buscar timestamp do servidor')
-    print('3 - Visualizar historico')
-    print('4 - Teste de echo')
-    print('5 - Calcular soma')
-    print('9 - Sair (logout)')
-    print()
-
-
-def start_json():
-    """Roda o cliente que usa JSON"""
-    # Usa a função comum pra inicializar
-    token_guardado = inicializar_cliente(PROTOCOLO_JSON, PORTA_JSON, CAMINHO_TOKEN, validar_token)
+def start_json(sessao):
+    sessao.connect((IP_SERVIDOR, PORTAS[TIPO_PROTOCOLO]))
+    token = inicializar_cliente(sessao, TIPO_PROTOCOLO, PORTAS[TIPO_PROTOCOLO], CAMINHO_TOKEN, validar_token)
     
     print("\n")
-    print("Conectado no servidor - Usando protocolo JSON")
+    print("Cliente conectado - Protocolo JSON")
     print("\n")
     
-    # Loop principal do menu
     while True:
-        mostrar_menu_json()
+        exibir_menu_operacoes()
         
-        try:
-            opcao_escolhida = int(input('Escolha uma opcao: '))
-        except ValueError:
-            print('\nPor favor digite um numero valido')
-            input('Pressione ENTER...')
-            continue
+        escolha = ler_opcao_usuario()
         
-        # Valida se a opcao existe
-        if opcao_escolhida not in (1, 2, 3, 4, 5, 9):
-            print('\nEssa opcao nao existe, escolha outra')
-            input('Pressione ENTER...')
-            continue
-        
-        # Monta o timestamp atual
-        horario_atual = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
-        
-        match opcao_escolhida:
-            case 1:  # Status
-                payload = {
+        horario_atual = datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
+
+        match escolha:
+            case 1:  # Verificar status do servidor
+                requisicao = {
                     'tipo': 'operacao',
-                    'token': token_guardado,
+                    'token': token,
                     'operacao': 'status',
                     'timestamp': horario_atual
                 }
-                msg_json = json.dumps(payload)
-                enviar_para_servidor(msg_json)
                 
-            case 2:  # Timestamp
-                payload = {
+            case 2:  # Pegar timestamp do servidor
+                requisicao = {
                     'tipo': 'operacao',
-                    'token': token_guardado,
+                    'token': token,
                     'operacao': 'timestamp',
                     'timestamp': horario_atual
                 }
-                msg_json = json.dumps(payload)
-                enviar_para_servidor(msg_json)
                 
-            case 3:  # Historico
-                payload = {
+            case 3:  # Ver historico de uso
+                requisicao = {
                     'tipo': 'operacao',
-                    'token': token_guardado,
+                    'token': token,
                     'operacao': 'historico',
                     'timestamp': horario_atual
                 }
-                msg_json = json.dumps(payload)
-                enviar_para_servidor(msg_json)
                 
-            case 4:  # Echo
-                mensagem_usuario = input('Digite a mensagem pra testar: ')
-                payload = {
+            case 4:  # Testar echo
+                texto_echo = input('Digite a mensagem para Echo: ')
+                requisicao = {
                     'tipo': 'operacao',
-                    'token': token_guardado,
+                    'token': token,
                     'operacao': 'echo',
                     'parametros': {
-                        'mensagem': mensagem_usuario
+                        'mensagem': texto_echo
                     },
                     'timestamp': horario_atual
                 }
-                msg_json = json.dumps(payload)
-                enviar_para_servidor(msg_json)
                 
             case 5:  # Soma
                 try:
-                    entrada_numeros = input('Coloca os numeros separados por virgula (tipo: 1,2,3): ')
-                    lista_numeros = [int(numero.strip()) for numero in entrada_numeros.split(',')]
-                    payload = {
+                    entrada = input('Coloca os numeros separados por virgula (tipo: 1,2,3): ')
+
+                    numeros_validos = [int(x.strip()) for x in entrada.split(',')]
+                    
+                    numeros_str = ",".join(map(str, numeros_validos))
+
+                    requisicao = {
                         'tipo': 'operacao',
-                        'token': token_guardado,
+                        'token': token,
                         'operacao': 'soma',
                         'parametros': {
-                            'numeros': lista_numeros
+                            'numeros': numeros_validos
                         },
                         'timestamp': horario_atual
                     }
-                    msg_json = json.dumps(payload)
-                    enviar_para_servidor(msg_json)
                 except ValueError:
-                    print('Deu ruim: precisa ser numeros inteiros separados por virgula')
+                    print('Erro: Digite somente números inteiros separados por vírgula.')
             
             case 9:  # Logout
-                payload = {
+                requisicao = {
                     'tipo': 'logout',
-                    'token': token_guardado,
+                    'token': token,
                     'timestamp': horario_atual
                 }
-                msg_json = json.dumps(payload)
-                enviar_para_servidor(msg_json)
-                print('\nSaindo do sistema...')
-                input('Pressione ENTER...')
-                break
         
-        # Pausa entre operacoes
-        if opcao_escolhida != 9:
-            input('\nPressione ENTER pra continuar...')
+        resultado = json.loads(enviar_mensagem(sessao, json.dumps(requisicao)))
+        print(f"\nO servidor retornou: {resultado}")
+        
+
+        if escolha == 9:
+            if resultado.get("sucesso"):
+                print(f"Logout realizado com sucesso!")
+                pausar()
+            else:
+                print(f"Erro ao tentar realizar logout!")
+                pausar()
+            break
+
+        pausar()

@@ -37,46 +37,43 @@ def start_strings(sessao):
         match escolha:
             case 1:  # Verificar status do servidor
                 requisicao = f'OP|token={token}|operacao=status|FIM'
-                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                print(f"O servidor retornou: {resultado}")
                 
             case 2:  # Pegar timestamp do servidor
                 requisicao = f'OP|token={token}|operacao=timestamp|FIM'
-                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                print(f"O servidor retornou: {resultado}")
                 
             case 3:  # Ver historico de uso
                 requisicao = f'OP|token={token}|operacao=historico|FIM'
-                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                print(f"O servidor retornou: {resultado}")
                 
             case 4:  # Testar echo
                 texto_usuario = input('Escreva uma mensagem: ')
                 requisicao = f'OP|token={token}|operacao=echo|mensagem={texto_usuario}|FIM'
-                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                print(f"O servidor retornou: {resultado}")
                 
             case 5:  # Soma
                 try:
                     entrada = input('Digite os números separados por vírgula (ex: 10,20,30): ')
-                    
+
                     numeros_validos = [int(x.strip()) for x in entrada.split(',')]
                     
                     numeros_str = ",".join(map(str, numeros_validos))
                     
-                    requisicao = f'OP|token={token}|operacao=soma|numeros={numeros_str}|FIM'
-                    resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                    print(f"O servidor retornou: {resultado}")
+                    requisicao = f'OP|token={token}|operacao=soma|nums={numeros_str}|FIM'
                 except ValueError:
                     print('Erro: Digite somente números inteiros separados por vírgula.')
             
             case 9:  # Logout
                 requisicao = f'LOGOUT|token={token}|FIM'
-                resultado = enviar_mensagem(sessao, requisicao, IP_SERVIDOR)
-                print(f"O servidor retornou: {resultado}")
-                print('\nLogout feito com sucesso')
-                pausar()
-                break
         
-        if escolha != 9:
-            pausar()
+        resultado = enviar_mensagem(sessao, requisicao)
+        print(f"\nO servidor retornou: {resultado}")
+        
+
+        if escolha == 9:
+            if resultado.startswith('OK'):
+                print(f"Logout realizado com sucesso!")
+                pausar()
+            else:
+                print(f"Erro ao tentar realizar logout!")
+                pausar()
+            break
+
+        pausar()

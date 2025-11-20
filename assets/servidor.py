@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 MATRICULA_ALUNO = '540707'
-IP_SERVIDOR = "3.88.99.255" # Servidor professor
+IP_SERVIDOR = "3.88.99.255"
 
 
 ARQUIVOS_TOKEN = {
@@ -25,7 +25,7 @@ def gerar_sessao():
     return sessao
 
 
-def enviar_mensagem(sessao, mensagem, servidor=IP_SERVIDOR):
+def enviar_mensagem(sessao, mensagem):
     try:
         sessao.sendall(mensagem.encode('utf-8'))
         resposta = sessao.recv(1024).decode('utf-8')
@@ -43,7 +43,7 @@ def montar_msg_autenticacao(tipo_protocolo, matricula, horario):
         case 'json':
             dados = {
                 'tipo': 'autenticar',
-                'id_aluno': matricula,
+                'aluno_id': matricula,
                 'timestamp': horario,
             }
             return json.dumps(dados)
@@ -86,7 +86,7 @@ def validar_token(sessao, tipo_protocolo, valor_token):
     match tipo_protocolo:
         case 'strings':
             mensagem_status = f'OP|token={valor_token}|operacao=status|FIM'
-            resultado = enviar_mensagem(sessao, mensagem_status, PORTAS[tipo_protocolo])
+            resultado = enviar_mensagem(sessao, mensagem_status)
     
             if resultado.startswith('ERROR'):
                 return False
@@ -97,10 +97,10 @@ def validar_token(sessao, tipo_protocolo, valor_token):
                 'tipo': 'operacao',
                 'token': valor_token,
                 'operacao': 'status',
-                'timestamp': datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
+                'timestamp': datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
             }
             mensagem_status = json.dumps(mensagem_status)
-            resultado = enviar_mensagem(sessao,mensagem_status, PORTAS[tipo_protocolo])
+            resultado = enviar_mensagem(sessao,mensagem_status)
             resultado = json.loads(resultado)
 
             if resultado.get('sucesso') == False:
@@ -122,7 +122,7 @@ def fazer_login(sessao, tipo_protocolo, matricula=MATRICULA_ALUNO):
         mensagem = montar_msg_autenticacao(tipo_protocolo, matricula, horario_atual)
         print(mensagem)
         
-        resposta = enviar_mensagem(sessao, mensagem, PORTAS[tipo_protocolo])
+        resposta = enviar_mensagem(sessao, mensagem)
         print(resposta)
         
         token = isolar_token(tipo_protocolo, resposta)
