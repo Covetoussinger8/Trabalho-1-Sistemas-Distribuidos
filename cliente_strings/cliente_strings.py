@@ -49,16 +49,19 @@ def start_strings(sessao):
                 requisicao = f'OP|token={token}|operacao=echo|mensagem={texto_usuario}|FIM'
                 
             case 5:  # Soma
-                try:
-                    entrada = input('Digite os números separados por vírgula (ex: 10,20,30): ')
+                while True:
+                    try:
+                        entrada = input('Digite os números separados por vírgula (ex: 10,20,30): ')
 
-                    numeros_validos = [int(x.strip()) for x in entrada.split(',')]
-                    
-                    numeros_str = ",".join(map(str, numeros_validos))
-                    
-                    requisicao = f'OP|token={token}|operacao=soma|nums={numeros_str}|FIM'
-                except ValueError:
-                    print('Erro: Digite somente números inteiros separados por vírgula.')
+                        numeros_validos = [int(x.strip()) for x in entrada.split(',')]
+                        
+                        numeros_str = ",".join(map(str, numeros_validos))
+                        
+                        requisicao = f'OP|token={token}|operacao=soma|nums={numeros_str}|FIM'
+
+                        break
+                    except ValueError:
+                        print('Erro: Digite somente números inteiros separados por vírgula.')
             
             case 9:  # Logout
                 requisicao = f'LOGOUT|token={token}|FIM'

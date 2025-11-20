@@ -72,24 +72,27 @@ def start_json(sessao):
                 }
                 
             case 5:  # Soma
-                try:
-                    entrada = input('Coloca os numeros separados por virgula (tipo: 1,2,3): ')
+                while True:
+                    try:
+                        entrada = input('Coloca os numeros separados por virgula (tipo: 1,2,3): ')
 
-                    numeros_validos = [int(x.strip()) for x in entrada.split(',')]
-                    
-                    numeros_str = ",".join(map(str, numeros_validos))
+                        numeros_validos = [int(x.strip()) for x in entrada.split(',')]
+                        
+                        numeros_str = ",".join(map(str, numeros_validos))
 
-                    requisicao = {
-                        'tipo': 'operacao',
-                        'token': token,
-                        'operacao': 'soma',
-                        'parametros': {
-                            'numeros': numeros_validos
-                        },
-                        'timestamp': horario_atual
-                    }
-                except ValueError:
-                    print('Erro: Digite somente números inteiros separados por vírgula.')
+                        requisicao = {
+                            'tipo': 'operacao',
+                            'token': token,
+                            'operacao': 'soma',
+                            'parametros': {
+                                'numeros': numeros_validos
+                            },
+                            'timestamp': horario_atual
+                        }
+
+                        break
+                    except ValueError:
+                        print('Erro: Digite somente números inteiros separados por vírgula.')
             
             case 9:  # Logout
                 requisicao = {
