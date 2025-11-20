@@ -1,7 +1,10 @@
 import socket
 import json
+import struct
+import cliente_protobuf.sd_protocol_pb2 as pb
 from datetime import datetime
 from pathlib import Path
+
 
 MATRICULA_ALUNO = '540707'
 IP_SERVIDOR = "3.88.99.255"
@@ -25,14 +28,24 @@ def gerar_sessao():
     return sessao
 
 
-def enviar_mensagem(sessao, mensagem):
+def enviar_mensagem(sessao, mensagem, protobuf=False):
     try:
-        sessao.sendall(mensagem.encode('utf-8'))
-        resposta = sessao.recv(1024).decode('utf-8')
+        if not protobuf:
+            sessao.sendall(mensagem.encode('utf-8'))
+            resposta = sessao.recv(1024).decode('utf-8')
+        else:
+            tamanho = len(mensagem)
+            header = struct.pack('>I', tamanho)
+            mensagem = header + mensagem
+
+            sessao.sendall(mensagem)
+            _ = sessao.recv(4)
+
+            resposta = sessao.recv(1024)
+
         return resposta
     except Exception as e:
         print(f"Erro ao tentar conectar: {e}")
-        exit()
 
 
 def montar_msg_autenticacao(tipo_protocolo, matricula, horario):
@@ -49,8 +62,11 @@ def montar_msg_autenticacao(tipo_protocolo, matricula, horario):
             return json.dumps(dados)
         
         case 'protobuf':
-            return ''  # Ainda falta implementar protobuf
-        
+            mensagem = pb.Requisicao()
+            mensagem.auth.aluno_id = matricula
+            mensagem.auth.timestamp_cliente = horario
+            return mensagem.SerializeToString()
+
         case _:
             raise ValueError(f'Protocolo {tipo_protocolo} invalido!')
 
@@ -66,7 +82,14 @@ def isolar_token(tipo_protocolo, resposta_servidor):
             obj = json.loads(resposta_servidor)
             return obj['token']
         case 'protobuf':  # Protobuf
-            return ''  # Ainda nao implementei
+            if isinstance(resposta_servidor, bytes):
+                resposta_pb = pb.Resposta()
+                resposta_pb.ParseFromString(resposta_servidor)
+            else:
+                resposta_pb = resposta_servidor
+
+            return resposta_pb.ok.dados['token']
+
         case _:
             raise ValueError(f'Não existe o protocolo {tipo_protocolo}!')
 
@@ -100,7 +123,7 @@ def validar_token(sessao, tipo_protocolo, valor_token):
                 'timestamp': datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
             }
             mensagem_status = json.dumps(mensagem_status)
-            resultado = enviar_mensagem(sessao,mensagem_status)
+            resultado = enviar_mensagem(sessao, mensagem_status)
             resultado = json.loads(resultado)
 
             if resultado.get('sucesso') == False:
@@ -109,10 +132,19 @@ def validar_token(sessao, tipo_protocolo, valor_token):
             return True
             
         case 'protobuf':
-            print()
+            mensagem_status = pb.Requisicao()
+            mensagem_status.operacao.token = valor_token
+            mensagem_status.operacao.operacao = 'status'
+            mensagem_status = mensagem_status.SerializeToString()
+            resultado = enviar_mensagem(sessao, mensagem_status, protobuf=True)
+            resultado_pb = pb.Resposta()
+            resultado_pb.ParseFromString(resultado)
+            
+            if resultado_pb.WhichOneof('tipo') == 'erro':
+                return False
+            
+            return True
 
-        case _:
-            print()
 
 
 def fazer_login(sessao, tipo_protocolo, matricula=MATRICULA_ALUNO):
@@ -122,7 +154,14 @@ def fazer_login(sessao, tipo_protocolo, matricula=MATRICULA_ALUNO):
         mensagem = montar_msg_autenticacao(tipo_protocolo, matricula, horario_atual)
         print(mensagem)
         
-        resposta = enviar_mensagem(sessao, mensagem)
+        if tipo_protocolo != 'protobuf':
+            resposta = enviar_mensagem(sessao, mensagem)
+        else:
+            resposta = enviar_mensagem(sessao, mensagem, protobuf=True)
+            resposta_pb = pb.Resposta()
+            resposta_pb.ParseFromString(resposta)
+            resposta = resposta_pb
+
         print(resposta)
         
         token = isolar_token(tipo_protocolo, resposta)

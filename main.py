@@ -9,6 +9,7 @@ Trabalho 1
 
 from cliente_strings.cliente_strings import start_strings
 from cliente_json.cliente_json import start_json
+from cliente_protobuf.cliente_protobuf import start_protobuf
 from assets.servidor import gerar_sessao
 from assets.cliente_utils import pausar
 
@@ -32,7 +33,7 @@ def main():
         case '2':
             start_json(conexao)
         case '3':
-            print("Protocolo Protobuf ainda não implementado")
+            start_protobuf(conexao)
         case '0':
             print(f"Encerrando programa...")
             return
